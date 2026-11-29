@@ -1,60 +1,128 @@
-
-name: Build APK from Flutter ZIP
+name: Foodie APK Builder
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find and Extract Flutter ZIP
+      - name: Extract Flutter ZIP
         run: |
-          ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+          set -e
+          ZIP_FILE=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -name "*.zip" | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "No ZIP file found!"
+            echo "ERROR: ZIP file not found"
             exit 1
           fi
 
-          mkdir extracted
-          unzip -q "$ZIP_FILE" -d extracted
+          mkdir -p "$RUNNER_TEMP/flutter_project"
+          unzip -o "$ZIP_FILE" -d "$RUNNER_TEMP/flutter_project"
+
+          PUBSPEC=$(find "$RUNNER_TEMP/flutter_project" -type f -name "pubspec.yaml" | head -n 1)
+
+          if [ -z "$PUBSPEC" ]; then
+            echo "ERROR: pubspec.yaml not found inside ZIP"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$(dirname "$PUBSPEC")" >> "$GITHUB_ENV"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
-      - name: Locate Flutter Project
-        run: |
-          PUBSPEC=$(find extracted -name pubspec.yaml | head -n 1)
+      - name: Flutter Doctor
+        run: flutter doctor -v
 
-          if [ -z "$PUBSPEC" ]; then
-            echo "pubspec.yaml not found!"
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$PUBSPEC")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-
-      - name: Install Dependencies
+      - name: Get Dependencies
         run: flutter pub get
         working-directory: ${{ env.PROJECT_DIR }}
 
-      - name: Build APK
+      - name: Build Release APK
         run: flutter build apk --release
         working-directory: ${{ env.PROJECT_DIR }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: foodie-release-apk
+          name: Foodie-APK
           path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          
+name: Foodie APK Builder
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract Flutter ZIP
+        run: |
+          set -e
+          ZIP_FILE=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -name "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: ZIP file not found"
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/flutter_project"
+          unzip -o "$ZIP_FILE" -d "$RUNNER_TEMP/flutter_project"
+
+          PUBSPEC=$(find "$RUNNER_TEMP/flutter_project" -type f -name "pubspec.yaml" | head -n 1)
+
+          if [ -z "$PUBSPEC" ]; then
+            echo "ERROR: pubspec.yaml not found inside ZIP"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$(dirname "$PUBSPEC")" >> "$GITHUB_ENV"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter Doctor
+        run: flutter doctor -v
+
+      - name: Get Dependencies
+        run: flutter pub get
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Build Release APK
+        run: flutter build apk --release
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Foodie-APK
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
           
